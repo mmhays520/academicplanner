@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academic Course Planner</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f4f7f6;
+        }
+        h1 {
+            color: #004080;
+            margin-bottom: 5px;
+        }
+        .header-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .btn {
+            padding: 10px 15px;
+            font-size: 14px;
+            cursor: pointer;
+            border: 1px solid #ccc;
+            background-color: #fff;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+        .btn:hover {
+            background-color: #e6e6e6;
+        }
+        .btn.active {
+            background-color: #004080;
+            color: #fff;
+            border-color: #004080;
+        }
+        .btn-danger {
+            background-color: #d9534f;
+            color: white;
+            border-color: #d43f3a;
+        }
+        .btn-danger:hover {
+            background-color: #c9302c;
+        }
+        #dropzone {
+            border: 2px dashed #004080;
+            padding: 20px;
+            background-color: #e6f2ff;
+            text-align: center;
+            cursor: pointer;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            font-weight: bold;
+            color: #004080;
+        }
+        .calendar-header-wrapper {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #004080;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px 6px 0 0;
+        }
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            border-left: 1px solid #ccc;
+            border-bottom: 1px solid #ccc;
+            background-color: #fff;
+        }
+        .calendar-day-header {
+            background-color: #004080;
+            color: white;
+            text-align: center;
+            padding: 10px;
+            font-weight: bold;
+            border-right: 1px solid #ccc;
+            border-top: 1px solid #ccc;
+        }
+        .calendar-day {
+            min-height: 120px;
+            border-right: 1px solid #ccc;
+            border-top: 1px solid #ccc;
+            padding: 5px;
+            position: relative;
+            background-color: #f8f9fa;
+        }
+        .weekend-day {
+            background-color: #e9ecef;
+        }
+        .day-number {
+            font-weight: bold;
+            color: #333;
+            display: block;
+            margin-bottom: 5px;
+        }
+        .task-item {
+            padding: 6px;
+            margin-bottom: 4px;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: move;
+            font-weight: bold;
+            line-height: 1.3;
+            border: 1px solid transparent;
+        }
+        /* Class Track Style Colors Matching Your Original Views */
+        .class-theme-0 { background-color: #e6f2ff; color: #004080; border: 2px solid #004080; }
+        .class-theme-1 { background-color: #e2f0d9; color: #385723; border: 2px solid #385723; }
+        .class-theme-2 { background-color: #fff2cc; color: #7f6000; border: 2px solid #7f6000; }
+        .class-theme-3 { background-color: #fce4d6; color: #c65911; border: 2px solid #c65911; }
+        
+        .task-item:focus {
+            outline: 2px solid #ffcc00;
+        }
+        .task-item.moving {
+            opacity: 0.4;
+        }
+        .timeline-view {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            width: 100%;
+        }
+        .timeline-week-card {
+            background: white;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            padding: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .timeline-week-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #004080;
+            border-bottom: 2px solid #004080;
+            padding-bottom: 5px;
+            margin-bottom: 10px;
+        }
+        .timeline-day-row {
+            display: flex;
+            margin-bottom: 8px;
+            align-items: flex-start;
+        }
+        .timeline-day-label {
+            width: 150px;
+            font-weight: bold;
+            color: #555;
+            padding-top: 5px;
+        }
+        .timeline-tasks-container {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+        #announcement-panel {
+            margin-top: 10px;
+            padding: 8px;
+            background: #fff3cd;
+            border: 1px solid #ffeeba;
+            color: #856404;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body>
+
+    <div class="header-container">
+        <div>
+            <h1>Academic Hub Calendar</h1>
+            <div id="announcement-panel" role="status">System ready. Load syllabus records to begin mapping timeline tracking pathways.</div>
+        </div>
+        <div class="controls">
+            <button class="btn active" id="btn-grid-view" onclick="switchView('grid')">Grid View</button>
+            <button class="btn" id="btn-timeline-view" onclick="switchView('timeline')">Timeline View</button>
+            <button class="btn" onclick="exportToICS()">Export to Outlook/iCal</button>
+            <button class="btn btn-danger" onclick="clearCalendar()">Clear Data</button>
+        </div>
+    </div>
+
+    <div id="dropzone" role="button" tabindex="0" onclick="document.getElementById('file-upload').click();">
+        Drag & Drop Syllabus Files Here or Click to Browse (PDF, HTML, ZIP)
+        <input type="file" id="file-upload" style="display:none;" onchange="handleFileSelect(this)" accept=".pdf,.html,.htm,.zip">
+    </div>
+
+    <div id="calendar-header-wrapper" class="calendar-header-wrapper">
+        <button class="btn" onclick="navigateMonth(-1)" aria-label="Previous Month">◀ Prev</button>
+        <h2 id="calendar-month-year" style="margin:0; font-size:1.5rem;"></h2>
+        <button class="btn" onclick="navigateMonth(1)" aria-label="Next Month">Next ▶</button>
+    </div>
+
+    <div id="calendarGrid" class="calendar-grid">
+        <div class="calendar-day-header">Sunday</div>
+        <div class="calendar-day-header">Monday</div>
+        <div class="calendar-day-header">Tuesday</div>
+        <div class="calendar-day-header">Wednesday</div>
+        <div class="calendar-day-header">Thursday</div>
+        <div class="calendar-day-header">Friday</div>
+        <div class="calendar-day-header">Saturday</div>
+    </div>
+
+    <div id="timelineView" class="timeline-view" style="display: none;"></div>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+
+        // Global Application State Matrix
+        let tasks = [];
+        let detectedClasses = []; 
+        let currentYear = 2026;
+        let currentMonth = 5; 
+        let draggedId = null;
+        let currentViewMode = 'grid';
+        let genericClassCounter = 1;
+
+        function announce(message) {
+            document.getElementById('announcement-panel').textContent = message;
+        }
+
+        function navigateMonth(direction) {
+            currentMonth += direction;
+            if (currentMonth > 11) {
+                currentMonth = 0;
+                currentYear += 1;
+            } else if (currentMonth < 0) {
+                currentMonth = 11;
+                currentYear -= 1;
+            }
+            renderCalendar();
+            const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            announce(`Showing grid view for ${monthNames[currentMonth]} ${currentYear}`);
+        }
+
+        function switchView(mode) {
+            currentViewMode = mode;
+            const gridBtn = document.getElementById('btn-grid-view');
+            const timelineBtn = document.getElementById('btn-timeline-view');
+            const gridContainer = document.getElementById('calendarGrid');
+            const timelineContainer = document.getElementById('timelineView');
+            const headerWrapper = document.getElementById('calendar-header-wrapper');
+
+            if (mode === 'grid') {
+                gridBtn.classList.add('active');
+                timelineBtn.classList.remove('active');
+                gridContainer.style.display = 'grid';
+                timelineContainer.style.display = 'none';
+                headerWrapper.style.display = 'flex';
+                renderCalendar();
+            } else {
+                gridBtn.classList.remove('active');
+                timelineBtn.classList.add('active');
+                gridContainer.style.display = 'none';
+                timelineContainer.style.display = 'flex';
+                headerWrapper.style.display = 'none';
+                renderTimeline();
+            }
+        }
+
+        function clearCalendar() {
+            tasks = [];
+            detectedClasses = [];
+            genericClassCounter = 1;
+            if (currentViewMode === 'grid') renderCalendar(); else renderTimeline();
+            announce("Calendar cleared.");
+        }
+
+        const dropzone = document.getElementById('dropzone');
+        dropzone.addEventListener('dragover', (e) => { e.preventDefault(); });
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            const files = e.dataTransfer.files;
+            if(files.length) {
+                document.getElementById('file-upload').files = files;
+                handleFileSelect(document.getElementById('file-upload'));
+            }
+        });
+
+        function handleFileSelect(input) {
+            const file = input.files[0];
+            if (!file) return;
+
+            let className = file.name.toUpperCase();
+            const courseMatch = className.match(/([A-Z]{3,4})\s*(\d{3})/);
+            
+            if (courseMatch) {
+                className = `${courseMatch[1]} ${courseMatch[2]}`;
+            } else {
+                // Interactive Fallback Engine: prompt the student or auto-increment standard indexing layout
+                let inputName = prompt(`We couldn't detect a standard course code format (e.g. MAT101) from the filename "${file.name}".\n\nPlease enter the Course Name below (or leave blank to automatically name it "Class ${genericClassCounter}"):`);
+                
+                if (inputName && inputName.trim().length > 0) {
+                    className = inputName.trim();
+                } else {
+                    className = `Class ${genericClassCounter}`;
+                    genericClassCounter++;
+                }
+            }
+
+            announce(`Reading file for ${className}...`);
+
+            if (file.name.endsWith('.pdf')) {
+                processPDF(file, className);
+            } else if (file.name.endsWith('.zip') || file.name.endsWith('.html') || file.name.endsWith('.htm')) {
+                processZip(file, className);
+            }
+            input.value = '';
+        }
+
+        async function processPDF(file, className) {
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                let fullText = "";
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const textContent = await page.getTextContent();
+                    fullText += textContent.items.map(item => item.str).join(" ") + "\n";
+                }
+                parseSyllabusText(fullText, className);
+            } catch (error) { alert("Error parsing PDF."); }
+        }
+
+        async function processZip(file, className) {
+            try {
+                let htmlText = "";
+                if (file.name.endsWith('.zip')) {
+                    const zip = await JSZip.loadAsync(file);
+                    const htmlFile = Object.keys(zip.files).find(name => name.endsWith('.html') || name.endsWith('.htm'));
+                    if (htmlFile) {
+                        htmlText = await zip.files[htmlFile].async("string");
+                    }
+                } else {
+                    htmlText = await file.text();
+                }
+
+                if (htmlText) {
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(htmlText, 'text/html');
+                    
+                    let structuralSuccess = parseHTMLStructuredElements(doc, className);
+                    
+                    if (!structuralSuccess) {
+                        parseSyllabusText(doc.body.innerText, className);
+                    }
+                }
+            } catch (error) { 
+                console.error(error);
+                alert("Error processing HTML."); 
+            }
+        }
+
+        function parseHTMLStructuredElements(doc, className) {
+            const rows = doc.querySelectorAll('table tr');
+            if (!rows || rows.length === 0) return false;
+
+            let parsedTasks = [];
+            if (!detectedClasses.includes(className)) { detectedClasses.push(className); }
+            const classIndex = detectedClasses.indexOf(className);
+
+            rows.forEach(row => {
+                const cells = Array.from(row.querySelectorAll('td, th')).map(c => c.textContent.trim());
+                if (cells.length < 2) return;
+
+                let dateIndex = -1;
+                let assignmentIndex = -1;
+                
+                const dateRegex = /\b(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?\b/;
+
+                cells.forEach((cellText, idx) => {
+                    if (dateRegex.test(cellText) && dateIndex === -1) {
+                        dateIndex = idx;
+                    } else if (cellText.length > 3 && !/Due Date|Assignment|Points|Time on Task/i.test(cellText) && assignmentIndex === -1) {
+                        assignmentIndex = idx;
+                    }
+                });
+
+                if (dateIndex !== -1 && assignmentIndex !== -1 && dateIndex !== assignmentIndex) {
+                    const dateMatch = cells[dateIndex].match(dateRegex);
+                    const assignmentName = cells[assignmentIndex];
+
+                    if (dateMatch && assignmentName) {
+                        const m = parseInt(dateMatch[1]);
+                        const d = parseInt(dateMatch[2]);
+
+                        if (!parsedTasks.some(t => t.name === assignmentName)) {
+                            parsedTasks.push({
+                                id: 'task-' + Math.random().toString(36).substr(2, 9),
+                                name: assignmentName,
+                                className: className,
+                                classColorIndex: classIndex % 4,
+                                dueDate: new Date(2026, m - 1, d),
+                                scheduledDate: null
+                            });
+                        }
+                    }
+                }
+            });
+
+            if (parsedTasks.length > 0) {
+                currentMonth = parsedTasks[0].dueDate.getMonth();
+                currentYear = parsedTasks[0].dueDate.getFullYear();
+                distributeTasks(tasks.concat(parsedTasks));
+                return true;
+            }
+            return false;
+        }
+
+        function parseSyllabusText(text, className) {
+            const normalizedText = text.replace(/\s+/g, ' ');
+            let parsedTasks = [];
+
+            if (!detectedClasses.includes(className)) { detectedClasses.push(className); }
+            const classIndex = detectedClasses.indexOf(className);
+
+            const dateRegex = /\b(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?\b/gi;
+            let match;
+            let matchesFound = [];
+
+            while ((match = dateRegex.exec(normalizedText)) !== null) {
+                matchesFound.push({
+                    month: parseInt(match[1]),
+                    day: parseInt(match[2]),
+                    index: match.index,
+                    rawDateStr: match[0]
+                });
+            }
+
+            for (let i = 0; i < matchesFound.length; i++) {
+                const current = matchesFound[i];
+                
+                const lookaheadEnd = Math.min(normalizedText.length, current.index + 200);
+                const forwardContext = normalizedText.substring(current.index, lookaheadEnd);
+                const keywordRegex = /(?:Exam \d+|Quiz \d+|Homework \d+.*?Objectives|Assignments:.*?(?=Time Required|Objectives|8-wk)|Discussion \d+|Project \d+|Midterm|Final)/gi;
+                let forwardMatch = forwardContext.match(keywordRegex);
+
+                const lookbackStart = Math.max(0, current.index - 150);
+                const backwardContext = normalizedText.substring(lookbackStart, current.index).trim();
+                
+                let assignmentName = "";
+                
+                if (forwardMatch && forwardMatch[0]) {
+                    assignmentName = forwardMatch[0]
+                        .replace(/1st 8-wk:/gi, '')
+                        .replace(current.rawDateStr, '')
+                        .trim();
+                    assignmentName = assignmentName.split('Time Required')[0].split('1st 8-wk')[0].trim();
+                } else if (backwardContext.length > 5) {
+                    let cleanedBack = backwardContext;
+                    const splitMarkers = cleanedBack.split(/(?:Points|NA|\b\d{1,2}\/\d{1,2}\b|\b\d{2,3}\b)/g);
+                    cleanedBack = splitMarkers[splitMarkers.length - 1].trim();
+                    cleanedBack = cleanedBack.replace(/^[^a-zA-Z0-9(]+/, '').trim();
+                    
+                    if (cleanedBack.length > 4 && !/Time on Task|Assignment|Due Date/i.test(cleanedBack)) {
+                        assignmentName = cleanedBack;
+                    }
+                }
+
+                if (assignmentName.length > 3 && !parsedTasks.some(t => t.name === assignmentName)) {
+                    parsedTasks.push({
+                        id: 'task-' + Math.random().toString(36).substr(2, 9),
+                        name: assignmentName,
+                        className: className,
+                        classColorIndex: classIndex % 4,
+                        dueDate: new Date(2026, current.month - 1, current.day),
+                        scheduledDate: null
+                    });
+                }
+            }
+
+            if (parsedTasks.length === 0) {
+                alert(`No calendar details extracted. Try switching format options or check file text.`);
+                return;
+            }
+
+            currentMonth = parsedTasks[0].dueDate.getMonth();
+            currentYear = parsedTasks[0].dueDate.getFullYear();
+            distributeTasks(tasks.concat(parsedTasks));
+        }
+
+        function distributeTasks(tasksList) {
+            tasks = tasksList;
+            const groups = {};
+            tasks.forEach(task => {
+                const key = task.dueDate.toDateString();
+                if (!groups[key]) groups[key] = [];
+                groups[key].push(task);
+            });
+            Object.keys(groups).forEach(dueDateStr => {
+                const groupTasks = groups[dueDateStr];
+                let checkDate = new Date(dueDateStr);
+                groupTasks.forEach((task) => {
+                    let scheduled = false;
+                    while (!scheduled) {
+                        const dayOfWeek = checkDate.getDay();
+                        if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+                            task.scheduledDate = new Date(checkDate);
+                            scheduled = true;
+                        }
+                        checkDate.setDate(checkDate.getDate() - 1);
+                    }
+                });
+            });
+
+            if (currentViewMode === 'grid') renderCalendar(); else renderTimeline();
+            announce("Schedule compiled successfully across all data views.");
+        }
+
+        function createTaskElement(task) {
+            const taskEl = document.createElement('div');
+            taskEl.classList.add('task-item', `class-theme-${task.classColorIndex}`);
+            taskEl.innerHTML = `<span style="font-size:0.75rem; text-transform:uppercase; display:block; opacity:0.8;">[${task.className}]</span>${task.name}`;
+            taskEl.setAttribute('draggable', 'true');
+            taskEl.setAttribute('tabindex', '0'); 
+            taskEl.setAttribute('id', task.id);
+            taskEl.setAttribute('role', 'button');
+            taskEl.setAttribute('aria-describedby', `due-info-${task.id}`);
+
+            const dueInfo = document.createElement('span');
+            dueInfo.id = `due-info-${task.id}`;
+            dueInfo.classList.add('sr-only');
+            dueInfo.textContent = `Course: ${task.className}. Item: ${task.name}. Due absolute target date: ${task.dueDate.toLocaleDateString()}`;
+            taskEl.appendChild(dueInfo);
+
+            taskEl.addEventListener('dragstart', function(e) { draggedId = this.id; this.classList.add('moving'); });
+            taskEl.addEventListener('dragend', function() { this.classList.remove('moving'); });
+            taskEl.addEventListener('keydown', handleKeyboardMove);
+            return taskEl;
+        }
+
+        function renderCalendar() {
+            const grid = document.getElementById('calendarGrid');
+            const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            document.getElementById('calendar-month-year').textContent = `${monthNames[currentMonth]} ${currentYear}`;
+
+            while (grid.children.length > 7) { grid.removeChild(grid.lastChild); }
+
+            const firstDay = new Date(currentYear, currentMonth, 1);
+            const lastDay = new Date(currentYear, currentMonth + 1, 0);
+            const startingDayOfWeek = firstDay.getDay();
+            const totalDays = lastDay.getDate();
+
+            for (let i = 0; i < startingDayOfWeek; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.classList.add('calendar-day');
+                emptyCell.style.backgroundColor = '#e9ecef';
+                grid.appendChild(emptyCell);
+            }
+
+            for (let day = 1; day <= totalDays; day++) {
+                const date = new Date(currentYear, currentMonth, day);
+                const isWeekend = (date.getDay() === 0 || date.getDay() === 6);
+                
+                const dayCell = document.createElement('div');
+                dayCell.classList.add('calendar-day');
+                if (isWeekend) dayCell.classList.add('weekend-day');
+                dayCell.setAttribute('data-date', date.toDateString());
+
+                dayCell.addEventListener('dragover', e => e.preventDefault());
+                dayCell.addEventListener('drop', handleDrop);
+
+                const dayNum = document.createElement('span');
+                dayNum.classList.add('day-number');
+                dayNum.textContent = day;
+                dayCell.appendChild(dayNum);
+
+                const dayTasks = tasks.filter(t => t.scheduledDate && t.scheduledDate.toDateString() === date.toDateString());
+                dayTasks.forEach(task => {
+                    dayCell.appendChild(createTaskElement(task));
+                });
+                grid.appendChild(dayCell);
+            }
+        }
+
+        function renderTimeline() {
+            const container = document.getElementById('timelineView');
+            container.innerHTML = ""; 
+
+            if (tasks.length === 0) {
+                container.innerHTML = "<p style='text-align:center; padding:20px; color:#6c757d;'>No classes loaded yet. Upload your files above to view the full semester path.</p>";
+                return;
+            }
+
+            const sortedTasks = [...tasks].filter(t => t.scheduledDate).sort((a, b) => a.scheduledDate - b.scheduledDate);
+            if(sortedTasks.length === 0) return;
+
+            let weekMap = {};
+            sortedTasks.forEach(task => {
+                const sDate = new Date(task.scheduledDate);
+                const startOfWeek = new Date(sDate);
+                startOfWeek.setDate(sDate.getDate() - sDate.getDay());
+                const weekKey = startOfWeek.toDateString();
+
+                if (!weekMap[weekKey]) weekMap[weekKey] = {};
+                const dateKey = sDate.toDateString();
+                if (!weekMap[weekKey][dateKey]) weekMap[weekKey][dateKey] = [];
+                weekMap[weekKey][dateKey].push(task);
+            });
+
+            Object.keys(weekMap).sort((a,b) => new Date(a) - new Date(b)).forEach((weekStr, index) => {
+                const weekSunday = new Date(weekStr);
+                const weekSaturday = new Date(weekSunday);
+                weekSaturday.setDate(weekSunday.getDate() + 6);
+
+                const weekCard = document.createElement('div');
+                weekCard.classList.add('timeline-week-card');
+
+                const title = document.createElement('div');
+                title.classList.add('timeline-week-title');
+                title.textContent = `Week ${index + 1}: ${weekSunday.toLocaleDateString('en-US', {month:'short', day:'numeric'})} – ${weekSaturday.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'})}`;
+                weekCard.appendChild(title);
+
+                const daysInWeek = weekMap[weekStr];
+                Object.keys(daysInWeek).sort((a,b) => new Date(a) - new Date(b)).forEach(dateStr => {
+                    const targetDayDate = new Date(dateStr);
+                    const dayRow = document.createElement('div');
+                    dayRow.classList.add('timeline-day-row');
+
+                    const dayLabel = document.createElement('div');
+                    dayLabel.classList.add('timeline-day-label');
+                    dayLabel.textContent = targetDayDate.toLocaleDateString('en-US', {weekday: 'long', month: 'short', day: 'numeric'});
+                    dayRow.appendChild(dayLabel);
+
+                    const tasksContainer = document.createElement('div');
+                    tasksContainer.classList.add('timeline-tasks-container');
+
+                    daysInWeek[dateStr].forEach(task => {
+                        tasksContainer.appendChild(createTaskElement(task));
+                    });
+
+                    dayRow.appendChild(tasksContainer);
+                    weekCard.appendChild(dayRow);
+                });
+
+                container.appendChild(weekCard);
+            });
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            const targetDayCell = e.target.closest('.calendar-day');
+            if (targetDayCell && draggedId) {
+                const dateStr = targetDayCell.getAttribute('data-date');
+                const task = tasks.find(t => t.id === draggedId);
+                if (task && dateStr) {
+                    task.scheduledDate = new Date(dateStr);
+                    if (currentViewMode === 'grid') renderCalendar(); else renderTimeline();
+                }
+            }
+        }
+
+        function handleKeyboardMove(e) {
+            const task = tasks.find(t => t.id === this.id);
+            if (!task) return;
+            let currentDate = new Date(task.scheduledDate);
+
+            if (['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+                e.preventDefault(); 
+                if (e.key === 'ArrowRight') currentDate.setDate(currentDate.getDate() + 1);
+                if (e.key === 'ArrowLeft') currentDate.setDate(currentDate.getDate() - 1);
+                if (e.key === 'ArrowUp') currentDate.setDate(currentDate.getDate() - 7);
+                if (e.key === 'ArrowDown') currentDate.setDate(currentDate.getDate() + 7);
+
+                task.scheduledDate = currentDate;
+                if (currentViewMode === 'grid') renderCalendar(); else renderTimeline();
+                
+                setTimeout(() => {
+                    const el = document.getElementById(task.id);
+                    if (el) el.focus();
+                }, 50);
+            }
+        }
+
+        function exportToICS() {
+            if (tasks.length === 0) return alert("No tasks available to export.");
+            let icsContent = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Academic Planner//EN","CALSCALE:GREGORIAN"];
+            tasks.forEach(task => {
+                if (!task.scheduledDate) return;
+                const yyyy = task.scheduledDate.getFullYear();
+                const mm = String(task.scheduledDate.getMonth() + 1).padStart(2, '0');
+                const dd = String(task.scheduledDate.getDate()).padStart(2, '0');
+                icsContent.push("BEGIN:VEVENT", `UID:${task.id}@adaptive`, `DTSTART;VALUE=DATE:${yyyy}${mm}${dd}`, `SUMMARY:[${task.className}] ${task.name}`, `DESCRIPTION:Due: ${task.dueDate.toLocaleDateString()}`, "END:VEVENT");
+            });
+            icsContent.push("END:VCALENDAR");
+            const blob = new Blob([icsContent.join("\r\n")], { type: "text/calendar;" });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "academic_schedule.ics";
+            link.click();
+        }
+
+        renderCalendar();
+    </script>
+</body>
+</html>
